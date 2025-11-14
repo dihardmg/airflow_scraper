@@ -33,9 +33,9 @@ def get_total_pages(base_url):
         # If pagination info not found, check if there's a 'next' button
         next_button = soup.find('li', class_='next')
         if next_button:
-            # If there's a next button but no page info, start with a reasonable default
-            logger.warning("Pagination info not found, but 'next' button detected. Defaulting to 50 pages.")
-            return 50
+            # If there's a next button but no page info, we need to find the actual total pages
+            # by checking the last page number from the pagination links
+            return find_total_pages_by_navigation(base_url)
         
         # If no pagination found, assume single page
         logger.info("No pagination detected, assuming single page")
@@ -44,6 +44,75 @@ def get_total_pages(base_url):
     except Exception as e:
         logger.error(f"Error getting total pages: {e}")
         return 1
+
+def find_total_pages_by_navigation(base_url):
+    """
+    Find total pages by navigating through pagination links when explicit count is not available
+    Returns: Total number of pages
+    """
+    try:
+        response = requests.get(base_url)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.content, 'html.parser')
+        
+        # Look for all pagination links to find the highest page number
+        pager = soup.find('ul', class_='pager')
+        if pager:
+            # Find all page links
+            page_links = pager.find_all('a')
+            max_page = 1
+            
+            for link in page_links:
+                href = link.get('href', '')
+                if 'page-' in href:
+                    # Extract page number from URL like 'page-50.html'
+                    try:
+                        page_num = int(href.split('page-')[1].split('.html')[0])
+                        if page_num > max_page:
+                            max_page = page_num
+                    except (IndexError, ValueError):
+                        continue
+            
+            if max_page > 1:
+                logger.info(f"Found {max_page} pages by analyzing pagination links")
+                return max_page
+        
+        # If still not found, try to navigate to find the last page
+        logger.warning("Could not determine total pages from pagination, using fallback method")
+        return find_last_page_by_trying(base_url)
+        
+    except Exception as e:
+        logger.error(f"Error finding total pages by navigation: {e}")
+        return 50  # Fallback to reasonable default
+
+def find_last_page_by_trying(base_url):
+    """
+    Find the last page by trying successive page numbers until 404
+    Returns: Total number of pages
+    """
+    catalog_url = f"{base_url}/catalogue"
+    max_page = 1
+    
+    # Try pages incrementally until we find one that doesn't exist
+    for page_num in range(2, 200):  # Reasonable upper limit
+        page_url = f"{catalog_url}/page-{page_num}.html"
+        try:
+            response = requests.get(page_url)
+            if response.status_code == 404:
+                break
+            elif response.status_code == 200:
+                max_page = page_num
+                # Add small delay to be respectful
+                import time
+                time.sleep(0.5)
+            else:
+                break
+        except Exception:
+            break
+    
+    logger.info(f"Found {max_page} pages by trying successive page numbers")
+    return max_page
 
 def scrape_books_from_page(url, base_url):
     """
