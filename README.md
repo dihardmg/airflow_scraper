@@ -47,8 +47,9 @@ This project implements a comprehensive web scraping solution for extracting boo
 - **Database**: PostgreSQL 13
 - **Message Broker**: Redis
 - **Web Scraping**: Python with Requests and BeautifulSoup4
-- **Data Processing**: Pandas
+- **Data Processing**: Pandas 2.0.3
 - **Containerization**: Docker and Docker Compose
+- **Database Connector**: psycopg2-binary 2.9.7
 
 ## Architecture
 
@@ -97,6 +98,11 @@ Before installing this project, ensure you have the following installed:
 
 2. **Environment Configuration**
    
+   Copy the example environment file and configure as needed:
+   ```bash
+   cp .env.example .env
+   ```
+   
    The project includes a pre-configured `.env` file with the following settings:
    ```bash
    # Airflow Core Configuration
@@ -106,12 +112,20 @@ Before installing this project, ensure you have the following installed:
    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=true
    AIRFLOW__CORE__LOAD_EXAMPLES=false
    
+   # Airflow Webserver Configuration
+   AIRFLOW__WEBSERVER__SECRET_KEY=secret_key_for_webserver_session
+   
+   # Airflow Celery Configuration
+   AIRFLOW__CELERY__BROKER_URL=redis://redis:6379/0
+   AIRFLOW__CELERY__RESULT_BACKEND=db+postgresql://airflow:airflow@postgres:5432/airflow
+   
    # PostgreSQL Configuration
    POSTGRES_USER=airflow
    POSTGRES_PASSWORD=airflow
    POSTGRES_DB=airflow
    
-   # Additional configurations...
+   # Airflow UID
+   AIRFLOW_UID=50000
    ```
 
 3. **Start the Services**
@@ -138,15 +152,17 @@ airflow-project/
 │   ├── book_scraper.py               # Web scraping module
 │   ├── database_operations.py        # Database operations
 │   └── books_scraping_dag.py         # Main DAG file
-├── logs/                              # Airflow logs directory
-│   ├── dag_processor_manager/        # DAG processor logs
-│   └── scheduler/                    # Scheduler logs
+├── img/                              # Screenshots and images
+│   ├── 1.png                         # Airflow DAG screenshot
+│   ├── 2.png                         # Database data screenshot
+│   ├── 3.png                         # Task status screenshot
+│   └── 4.png                         # Data visualization screenshot
 ├── plugins/                           # Airflow plugins (empty)
 ├── docker-compose.yml                 # Docker Compose configuration
-├── .env                              # Environment variables
+├── .env.example                      # Environment variables template
+├── .gitignore                         # Git ignore file
 ├── requirements.txt                   # Python dependencies
-├── README.md                         # Project overview
-└── DOCUMENTATION.md                  # This file
+└── README.md                         # Project documentation
 ```
 
 ## Components
@@ -462,7 +478,7 @@ docker-compose exec airflow-webserver airflow config list
 
 ### Modifying the Schedule
 
-To change when the scraper runs, edit the `schedule_interval` in [`books_scraping_dag.py`](dags/books_scraping_dag.py:42):
+To change when the scraper runs, edit the `schedule_interval` in [`books_scraping_dag.py`](dags/books_scraping_dag.py:31):
 
 ```python
 # Current: Daily at 5 PM
@@ -483,7 +499,7 @@ schedule_interval='*/30 * * * *',
 
 To extract additional information:
 
-1. **Update the Scraper** ([`book_scraper.py`](dags/book_scraper.py:12)):
+1. **Update the Scraper** ([`book_scraper.py`](dags/book_scraper.py:11)):
 
 ```python
 # Add new field extraction
@@ -500,7 +516,7 @@ books_data.append({
 })
 ```
 
-2. **Update Database Schema** ([`database_operations.py`](dags/database_operations.py:12)):
+2. **Update Database Schema** ([`database_operations.py`](dags/database_operations.py:24)):
 
 ```python
 # Modify table creation
@@ -518,7 +534,7 @@ CREATE TABLE IF NOT EXISTS books (
 """
 ```
 
-3. **Update Data Insertion** ([`database_operations.py`](dags/database_operations.py:42)):
+3. **Update Data Insertion** ([`database_operations.py`](dags/database_operations.py:70)):
 
 ```python
 # Update insert query
@@ -558,7 +574,7 @@ AIRFLOW__SMTP__SMTP_PASSWORD=your-app-password
 AIRFLOW__SMTP__SMTP_MAIL_FROM=your-email@gmail.com
 ```
 
-2. **Update DAG Default Args** in [`books_scraping_dag.py`](dags/books_scraping_dag.py:9):
+2. **Update DAG Default Args** in [`books_scraping_dag.py`](dags/books_scraping_dag.py:16):
 
 ```python
 default_args = {
@@ -743,6 +759,9 @@ AIRFLOW__CORE__FERNET_KEY=your-fernet-key-here
 POSTGRES_USER=airflow
 POSTGRES_PASSWORD=airflow
 POSTGRES_DB=airflow
+
+# Airflow UID
+AIRFLOW_UID=50000
 ```
 
 ## Security Considerations
