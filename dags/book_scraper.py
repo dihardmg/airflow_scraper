@@ -8,26 +8,58 @@ import logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def scrape_books():
+def get_total_pages(base_url):
     """
-    Scrape book data from http://books.toscrape.com
-    Returns: DataFrame with book data (title, price, rating, url)
+    Get the total number of pages from the website
+    Returns: Total number of pages
     """
-    base_url = "http://books.toscrape.com"
-    books_data = []
-    
     try:
-        # Send GET request to the main page
         response = requests.get(base_url)
         response.raise_for_status()
         
-        # Parse HTML content
         soup = BeautifulSoup(response.content, 'html.parser')
         
-        # Find all book containers
+        # Find pagination info
+        pager = soup.find('ul', class_='pager')
+        if pager:
+            current_page = pager.find('li', class_='current')
+            if current_page:
+                # Extract total pages from text like "Page 1 of 50"
+                page_text = current_page.text.strip()
+                if 'of' in page_text:
+                    total_pages = int(page_text.split('of')[1].strip())
+                    return total_pages
+        
+        # If pagination info not found, check if there's a 'next' button
+        next_button = soup.find('li', class_='next')
+        if next_button:
+            # If there's a next button but no page info, start with a reasonable default
+            logger.warning("Pagination info not found, but 'next' button detected. Defaulting to 50 pages.")
+            return 50
+        
+        # If no pagination found, assume single page
+        logger.info("No pagination detected, assuming single page")
+        return 1
+        
+    except Exception as e:
+        logger.error(f"Error getting total pages: {e}")
+        return 1
+
+def scrape_books_from_page(url, base_url):
+    """
+    Scrape book data from a specific page
+    Returns: List of book dictionaries
+    """
+    books_data = []
+    
+    try:
+        response = requests.get(url)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.content, 'html.parser')
         books = soup.find_all('article', class_='product_pod')
         
-        logger.info(f"Found {len(books)} books on the page")
+        logger.info(f"Found {len(books)} books on page: {url}")
         
         for book in books:
             try:
@@ -64,12 +96,46 @@ def scrape_books():
                 logger.warning(f"Error extracting data for a book: {e}")
                 continue
         
-        logger.info(f"Successfully scraped {len(books_data)} books")
-        return pd.DataFrame(books_data)
+        return books_data
         
     except requests.RequestException as e:
-        logger.error(f"Error fetching the website: {e}")
-        return pd.DataFrame()
+        logger.error(f"Error fetching page {url}: {e}")
+        return []
+    except Exception as e:
+        logger.error(f"Unexpected error during scraping page {url}: {e}")
+        return []
+
+def scrape_books():
+    """
+    Scrape book data from http://books.toscrape.com with dynamic pagination
+    Returns: DataFrame with book data (title, price, rating, url)
+    """
+    base_url = "http://books.toscrape.com"
+    catalog_url = f"{base_url}/catalogue"
+    all_books_data = []
+    
+    try:
+        # Get total number of pages
+        total_pages = get_total_pages(base_url)
+        logger.info(f"Total pages to scrape: {total_pages}")
+        
+        # Scrape each page
+        for page_num in range(1, total_pages + 1):
+            if page_num == 1:
+                page_url = base_url
+            else:
+                page_url = f"{catalog_url}/page-{page_num}.html"
+            
+            books_data = scrape_books_from_page(page_url, base_url)
+            all_books_data.extend(books_data)
+            
+            # Add a small delay to be respectful to the server
+            import time
+            time.sleep(1)
+        
+        logger.info(f"Successfully scraped {len(all_books_data)} books from {total_pages} pages")
+        return pd.DataFrame(all_books_data)
+        
     except Exception as e:
         logger.error(f"Unexpected error during scraping: {e}")
         return pd.DataFrame()

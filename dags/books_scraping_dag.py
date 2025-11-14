@@ -27,10 +27,10 @@ default_args = {
 dag = DAG(
     'books_scraping_dag',
     default_args=default_args,
-    description='Scrape books from books.toscrape.com and store in database',
+    description='Scrape books from books.toscrape.com with dynamic pagination and store in database',
     schedule_interval='0 17 * * *',  # Run every day at 5 PM (17:00)
     catchup=False,
-    tags=['scraping', 'books'],
+    tags=['scraping', 'books', 'pagination'],
 )
 
 def create_table():
