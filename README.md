@@ -18,6 +18,20 @@
 
 This project implements a comprehensive web scraping solution for extracting book data from http://books.toscrape.com, a website specifically designed for web scraping practice. The scraped data is stored in a PostgreSQL database and managed through Apache Airflow for automated scheduling and monitoring.
 
+### Project Screenshots
+
+#### Airflow DAG Overview
+![Airflow DAG](img/1.png)
+
+#### Scraped Data in Database
+![Database Data](img/2.png)
+
+#### Task Execution Status
+![Task Status](img/3.png)
+
+#### Data Visualization
+![Data Visualization](img/4.png)
+
 ### Key Features
 
 - **Automated Data Extraction**: Scrapes book information including title, price, rating, and URL
